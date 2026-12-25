@@ -1463,8 +1463,9 @@ const Pp=y=>V.mx-(y-L.pT)/(L.pB-L.pT)*(V.mx-V.mn);
 function readColors(){const s=getComputedStyle(document.documentElement);['bg','panel','line','fg','mute','up','dn','acc','grid'].forEach(k=>K[k]=s.getPropertyValue('--'+k).trim());
  const st=STYLE;K.cu=st.up||K.up;K.cd=st.dn||K.dn;K.bu=st.bUp||K.cu;K.bd=st.bDn||K.cd;K.wu=st.wUp||K.cu;K.wd=st.wDn||K.cd}
 const ca=(c,a)=>a>=1?c:Pine.rgba(c,(1-a)*100);
+const axP=v=>Math.abs(v)>=1000?v.toFixed(Math.min(2,axDec())):fmtP(v),axDec=()=>{if(!(V&&V.mx>V.mn&&L&&L.priceH))return 0;const st=niceStep(V.mx-V.mn,L.priceH/55);return st>=1?0:Math.min(7,Math.ceil(-Math.log10(st)-1e-9))};
 function layout(){
- g.font=F10;const lp=C.length?C[C.length-1].c:0,AX=SMART.ladder?14:Math.max(36,Math.min(64,Math.ceil(g.measureText(fmtP(lp)).width)+10)),BX=18;
+ g.font=F10;const lp=C.length?C[C.length-1].c:0,AX=SMART.ladder?14:Math.max(30,Math.min(60,Math.ceil(Math.max(g.measureText(axP(lp)).width,V&&V.mx>V.mn&&L?g.measureText(V.mx.toFixed(axDec())).width:0))+6)),BX=18;
  const tw=SMART.ladder?(SZ.ladW?Math.min(W*0.6,Math.max(140,SZ.ladW)):Math.min(250,Math.max(180,Math.floor(W*0.2)))):S.tpo&&SMART.tpoaz?Math.min(168,Math.floor(W*0.34)):0,mainH=H-BX,np=S.panes?S.panes.length:0,pane=np>0;
  const ph=pane?Math.floor(mainH*(SZ.paneR||Math.min(0.52,0.28*np))):0,priceH=mainH-ph-(pane?6:0);
  L={AX,BX,tw,R:W-AX-tw,priceH,paneTop:priceH+6,paneH:ph,mainH,pT:8,pB:priceH-(dxPanelOn()?Math.round(Math.min(190,priceH*0.3)):S.vol?priceH*0.17:10)}}
@@ -1497,20 +1498,19 @@ function drawGrid(){
 /* the selected order box's tags on the price scale: SL, TP and (for orders / drafts) the entry; drag them up and down like the box handles */
 function boxTags(d){if(!d||!(d.type==='long'||d.type==='short'))return[];const x=L.R+L.tw,T=[{k:'SL',c:K.dn,p:d.stop,set:(t,p)=>{d.stop=p}}];if(!d.noTp)T.push({k:'TP',c:K.up,p:d.tp,set:(t,p)=>{d.tp=p}});
  if(!(d.live&&d.live.kind==='pos'))T.push({k:'ENTRY',c:d.c,p:d.pts[0].p,set:(t,p)=>{const dp=p-d.pts[0].p;d.pts.forEach(q=>q.p+=dp);d.stop+=dp;if(d.tp!=null)d.tp+=dp}});return T.map(q=>Object.assign(q,{x:x+L.AX/2,y:Y(q.p)}))}
-function drawBoxTags(){const T=boxTags(sel);if(!T.length)return;g.save();g.font='600 10px "IBM Plex Mono",monospace';g.textBaseline='middle';g.textAlign='left';const x=L.R+L.tw+1,w=L.AX-2;
- for(const q of T){if(q.y<0||q.y>L.priceH)continue;g.fillStyle=q.c;g.fillRect(x,q.y-9,w,18);g.fillStyle='#fff';let s=fmtP(q.p),k=q.k==='ENTRY'?'IN':q.k;if(g.measureText(k+' '+s).width>w-4)s=s.replace(/\.\d+$/,'');g.fillText(k+' '+s,x+3,q.y)}g.restore()}
+function drawBoxTags(){const T=boxTags(sel);if(!T.length)return;g.save();g.font='600 10px "IBM Plex Mono",monospace';g.textBaseline='middle';g.textAlign='left';for(const q of T){if(q.y<0||q.y>L.priceH)continue;const t=(q.k==='ENTRY'?'IN':q.k)+' '+axP(q.p),w=Math.max(L.AX-2,Math.ceil(g.measureText(t).width)+6),x=W-w-1;g.fillStyle=q.c;g.fillRect(x,q.y-9,w,18);g.fillStyle='#fff';g.fillText(t,x+3,q.y)}g.restore()}
 function drawAxes(){
  g.font=F10;g.fillStyle=K.bg;g.fillRect(L.R+L.tw,0,L.AX,L.priceH);g.fillRect(0,L.mainH,W,L.BX);
  g.strokeStyle=K.line;line({x:L.R+L.tw+.5,y:0},{x:L.R+L.tw+.5,y:L.mainH});line({x:0,y:L.mainH+.5},{x:W,y:L.mainH+.5});
  g.fillStyle=K.mute;g.textBaseline='middle';g.textAlign='left';
- const st=niceStep(V.mx-V.mn,L.priceH/55),ax=L.R+L.tw+6;
- const dec=st>=1?0:Math.min(7,Math.ceil(-Math.log10(st)-1e-9));
+ const st=niceStep(V.mx-V.mn,L.priceH/55),ax=L.R+L.tw+4;
+ const dec=axDec();
  for(let p=Math.ceil(V.mn/st)*st;p<V.mx;p+=st){const y=Y(p);if(y>10&&y<L.priceH-6)g.fillText(p.toFixed(dec),ax,y)}
  g.textAlign='center';let lx=-99;timeTicks().forEach(t=>{const x=X(t[0]);if(x>14&&x<L.R-10&&x-lx>g.measureText(t[1]).width+14){g.fillText(t[1],x,L.mainH+10);lx=x}});
- if(L.AX>20){const n=new Date();g.fillStyle=K.fg;g.fillText(p2(n.getHours())+':'+p2(n.getMinutes())+':'+p2(n.getSeconds()),L.R+L.tw+L.AX/2,L.mainH+10)}
- const last=C[nB()-1],ly=Y(last.c),lc=last.c>=last.o?K.cu:K.cd;g.textAlign='left';const lyc=Math.max(10,Math.min(L.priceH-10,ly));tag(fmtP(last.c),ax-6,lyc,lc,'#fff');
- const rem=Math.max(0,nextClose(last.t)-Date.now()),sec=Math.floor(rem/1000),dd=Math.floor(sec/86400),tm=dd?dd+'d '+Math.floor(sec%86400/3600)+'h':p2(Math.floor(sec/3600))+':'+p2(Math.floor(sec%3600/60))+':'+p2(sec%60);
- tag(tm,ax-6,Math.min(L.priceH-8,lyc+17),K.panel,K.fg);g.font=F11}
+ if(L.AX>20){const n=new Date();g.fillStyle=K.fg;g.fillText(p2(n.getHours())+':'+p2(n.getMinutes()),L.R+L.tw+L.AX/2,L.mainH+10)}
+ const last=C[nB()-1],ly=Y(last.c),lc=last.c>=last.o?K.cu:K.cd;g.textAlign='left';const lyc=Math.max(10,Math.min(L.priceH-10,ly));tag(axP(last.c),ax-3,lyc,lc,'#fff');
+ const rem=Math.max(0,nextClose(last.t)-Date.now()),sec=Math.floor(rem/1000),dd=Math.floor(sec/86400),tm=dd?dd+'d '+Math.floor(sec%86400/3600)+'h':(sec>=3600?Math.floor(sec/3600)+'h'+p2(Math.floor(sec%3600/60)):p2(Math.floor(sec%3600/60))+':'+p2(sec%60));
+ tag(tm,ax-3,Math.min(L.priceH-8,lyc+17),K.panel,K.fg);g.font=F11}
 function drawCandlesFar(xc){
  const cols=new Map(),sxc=smartCols();
  for(let i=V.lo;i<=V.hi;i++){const c=C[i],x=Math.round(X(i)),o=(sxc&&sxc[i])||(S.ind&&S.ind.barcolor&&S.ind.barcolor[i])||(xc&&xc[i]),e=cols.get(x);
@@ -3432,6 +3432,12 @@ body:not(.fold):not(.host) .brand{display:flex!important;align-items:center;just
 .scroll{padding-top:2px}#fsRow{display:flex;align-items:center;gap:8px;padding:8px 14px;border-top:1px solid var(--line);font-size:calc(15px*var(--fs,1));flex:none}#fsRow span{flex:1}#fsRow b{min-width:46px;text-align:center;font-size:calc(14px*var(--fs,1))}#fsRow button{width:46px;height:38px;border:1px solid var(--line);background:var(--panel);border-radius:10px;font-size:calc(15px*var(--fs,1))}
 @supports(-webkit-touch-callout:none){input,textarea{font-size:calc(16px*var(--fs,1))!important}}
 .brand .logo{height:18px}.px{flex:none;white-space:nowrap}.px b{font-size:calc(17px*min(var(--fs),1.1))}.px span{font-size:calc(12px*min(var(--fs),1.1))}.top select{flex:0 1 auto;min-width:0;max-width:none;text-overflow:ellipsis}
+/* more room for the candles */
+body:not(.fold):not(.host) .brand{padding:4px 12px 0}.brand .logo{height:16px}.top{padding:0 12px 1px}.top select{height:30px}
+.mrow{padding:4px 8px}.mrow .menu button{height:max(32px,calc(35px*var(--fs)));border-radius:9px;font-size:calc(13.5px*var(--fs,1))}
+.tabs{padding:2px 6px max(6px,env(safe-area-inset-bottom,0px))}.tabs button{height:max(35px,calc(39px*var(--fs)));font-size:calc(11px*var(--fs,1))}.tabs i{padding:1px 11px}.tabs svg{width:17px;height:17px}
+#fold{width:32px;height:20px;right:1px}#toast{bottom:120px}
+.row .fav::after{content:none}.row .fav{font-size:calc(20px*var(--fs,1));padding:8px 10px 8px 0;margin:-8px 0}
 </style><script>(function () {'use strict';/* "Who's stuck": volume by price shows the crowds (wide) and the thin parts. A crowd that price has left is winning on one side and trapped on the other:
  * the near edge is where they step in, the far edge is where they have to get out. Levels come from finished days only and stay fixed until the next UTC day (or pick "live": every hour). */
 const CR = { d: null, key: '', busy: false, at: 0, sp: {}, err: '' };
@@ -3543,7 +3549,8 @@ if (typeof module !== 'undefined') module.exports = SG;
   panel.prepend(row); panel.prepend($('#favs'));
   row.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'lockBtn') setLock(!S.lock); else if (b.dataset.m) openPanel(b.dataset.m); });
   go1.addEventListener('click', (e) => { e.stopPropagation(); if (panelName) closePanel(); if (!isLive()) { toast('Waiting for live prices'); return; } window.ttNew('long'); });
-  const old = window.syncMenu; window.syncMenu = function () { old(); $('#mDraw').textContent = $('#mDraw').textContent === 'Draw' ? 'Draw' : $('#mDraw').textContent; $('#mSmart').textContent = 'Tools'; $('#mTime').textContent = S.tf + ' ▾'; row.hidden = !(panelName === 'smart' || panelName === 'style'); $('#favs').hidden = !FAV.length || panelName !== 'draw'; const s = $('#ttSave'), l = $('#ttLink'); if (s) s.textContent = '💾 Save'; if (l) l.textContent = '🔗 Link'; $('#lockBtn').textContent = S.lock ? '🔒 On' : '🔓 Lock'; };
+  const rf = renderFavs; renderFavs = function () { rf(); $('#favs').hidden = !FAV.length || !(panelName === 'time' || panelName === 'draw'); };
+  const old = window.syncMenu; window.syncMenu = function () { old(); $('#mDraw').textContent = $('#mDraw').textContent === 'Draw' ? 'Draw' : $('#mDraw').textContent; $('#mSmart').textContent = 'Tools'; $('#mTime').textContent = S.tf + ' ▾'; row.hidden = !(panelName === 'smart' || panelName === 'style');  const s = $('#ttSave'), l = $('#ttLink'); if (s) s.textContent = '💾 Save'; if (l) l.textContent = '🔗 Link'; $('#lockBtn').textContent = S.lock ? '🔒 On' : '🔓 Lock'; };
   setInterval(() => { const l = $('#ttLink'); if (l && l.textContent !== '🔗 Link') l.textContent = '🔗 Link'; const t = $('#mTime'), w = S.tf + ' ▾'; if (t.textContent !== w) t.textContent = w; }, 400);
   $('#v-chart').appendChild($('#ttBar')); $('#v-script').appendChild($('#bk')); $('#bk').classList.add('v-end');
   let was = ''; setInterval(() => { const n = $('#ttBar').hidden + '|' + $('#ttBar').offsetHeight + '|' + $('.stage').offsetHeight; if (n !== was) { was = n; resize(); dirty = true; } }, 150);
@@ -3557,6 +3564,7 @@ if (typeof module !== 'undefined') module.exports = SG;
   const ts = mk('div', 'fsRow', '<span>Text size</span><button data-fs="-1" aria-label="Smaller text">A−</button><b id="fsNow"></b><button data-fs="1" aria-label="Bigger text">A+</button>'); $('#bk').before(ts);
   ts.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; store.set('tk.us', Math.min(1.5, Math.max(0.8, +((+store.get('tk.us', 1) || 1) + 0.1 * b.dataset.fs).toFixed(1)))); textSize(); });
   textSize(); setInterval(textSize, 2000); document.addEventListener('visibilitychange', textSize);
+  { const n = mk('p', 'favTip', 'Hold a button to add or remove a favourite ★'); n.className = 'mut'; $('#tfs').after(n); $('#tools').after(n.cloneNode(true)); }
   syncMenu(); resize(); dirty = true;
 })();
 </script>

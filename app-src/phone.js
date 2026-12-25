@@ -6,7 +6,8 @@
   panel.prepend(row); panel.prepend($('#favs'));
   row.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'lockBtn') setLock(!S.lock); else if (b.dataset.m) openPanel(b.dataset.m); });
   go1.addEventListener('click', (e) => { e.stopPropagation(); if (panelName) closePanel(); if (!isLive()) { toast('Waiting for live prices'); return; } window.ttNew('long'); });
-  const old = window.syncMenu; window.syncMenu = function () { old(); $('#mDraw').textContent = $('#mDraw').textContent === 'Draw' ? 'Draw' : $('#mDraw').textContent; $('#mSmart').textContent = 'Tools'; $('#mTime').textContent = S.tf + ' ▾'; row.hidden = !(panelName === 'smart' || panelName === 'style'); $('#favs').hidden = !FAV.length || panelName !== 'draw'; const s = $('#ttSave'), l = $('#ttLink'); if (s) s.textContent = '💾 Save'; if (l) l.textContent = '🔗 Link'; $('#lockBtn').textContent = S.lock ? '🔒 On' : '🔓 Lock'; };
+  const rf = renderFavs; renderFavs = function () { rf(); $('#favs').hidden = !FAV.length || !(panelName === 'time' || panelName === 'draw'); };
+  const old = window.syncMenu; window.syncMenu = function () { old(); $('#mDraw').textContent = $('#mDraw').textContent === 'Draw' ? 'Draw' : $('#mDraw').textContent; $('#mSmart').textContent = 'Tools'; $('#mTime').textContent = S.tf + ' ▾'; row.hidden = !(panelName === 'smart' || panelName === 'style');  const s = $('#ttSave'), l = $('#ttLink'); if (s) s.textContent = '💾 Save'; if (l) l.textContent = '🔗 Link'; $('#lockBtn').textContent = S.lock ? '🔒 On' : '🔓 Lock'; };
   setInterval(() => { const l = $('#ttLink'); if (l && l.textContent !== '🔗 Link') l.textContent = '🔗 Link'; const t = $('#mTime'), w = S.tf + ' ▾'; if (t.textContent !== w) t.textContent = w; }, 400);
   $('#v-chart').appendChild($('#ttBar')); $('#v-script').appendChild($('#bk')); $('#bk').classList.add('v-end');
   let was = ''; setInterval(() => { const n = $('#ttBar').hidden + '|' + $('#ttBar').offsetHeight + '|' + $('.stage').offsetHeight; if (n !== was) { was = n; resize(); dirty = true; } }, 150);
@@ -20,5 +21,6 @@
   const ts = mk('div', 'fsRow', '<span>Text size</span><button data-fs="-1" aria-label="Smaller text">A−</button><b id="fsNow"></b><button data-fs="1" aria-label="Bigger text">A+</button>'); $('#bk').before(ts);
   ts.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; store.set('tk.us', Math.min(1.5, Math.max(0.8, +((+store.get('tk.us', 1) || 1) + 0.1 * b.dataset.fs).toFixed(1)))); textSize(); });
   textSize(); setInterval(textSize, 2000); document.addEventListener('visibilitychange', textSize);
+  { const n = mk('p', 'favTip', 'Hold a button to add or remove a favourite ★'); n.className = 'mut'; $('#tfs').after(n); $('#tools').after(n.cloneNode(true)); }
   syncMenu(); resize(); dirty = true;
 })();

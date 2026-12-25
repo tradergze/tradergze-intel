@@ -50,3 +50,9 @@ body:not(.fold):not(.host) .brand{display:flex!important;align-items:center;just
 .scroll{padding-top:2px}#fsRow{display:flex;align-items:center;gap:8px;padding:8px 14px;border-top:1px solid var(--line);font-size:15px;flex:none}#fsRow span{flex:1}#fsRow b{min-width:46px;text-align:center;font-size:14px}#fsRow button{width:46px;height:38px;border:1px solid var(--line);background:var(--panel);border-radius:10px;font-size:15px}
 @supports(-webkit-touch-callout:none){input,textarea{font-size:16px!important}}
 .brand .logo{height:18px}.px{flex:none;white-space:nowrap}.px b{font-size:calc(17px*min(var(--fs),1.1))}.px span{font-size:calc(12px*min(var(--fs),1.1))}.top select{flex:0 1 auto;min-width:0;max-width:none;text-overflow:ellipsis}
+/* more room for the candles */
+body:not(.fold):not(.host) .brand{padding:4px 12px 0}.brand .logo{height:16px}.top{padding:0 12px 1px}.top select{height:30px}
+.mrow{padding:4px 8px}.mrow .menu button{height:max(32px,calc(35px*var(--fs)));border-radius:9px;font-size:13.5px}
+.tabs{padding:2px 6px max(6px,env(safe-area-inset-bottom,0px))}.tabs button{height:max(35px,calc(39px*var(--fs)));font-size:11px}.tabs i{padding:1px 11px}.tabs svg{width:17px;height:17px}
+#fold{width:32px;height:20px;right:1px}#toast{bottom:120px}
+.row .fav::after{content:none}.row .fav{font-size:20px;padding:8px 10px 8px 0;margin:-8px 0}

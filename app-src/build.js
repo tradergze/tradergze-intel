@@ -47,6 +47,14 @@ rep("g.fillText(q.k+' '+fmtP(q.p),x+3,q.y);g.fillStyle='rgba(255,255,255,.8)';g.
 rep("'</b> ' + p.size + ' @ '", "'</b> ' + (+(+p.size).toPrecision(4)) + ' @ '");
 rep("    const s = ST || {}, a = s.account, modeBar", "    HLK.render(PAPER()); const s = ST || {}, a = s.account, modeBar");
 rep("'\\n\\nSend to Hyperliquid?')", "((T.be || (T.pr && T.pp)) ? '\\n\\nBreak-even and part profit only work while this app is open. The stop always works.' : '') + '\\n\\nSend REAL money to Hyperliquid?')");
+// a narrow price scale: whole numbers for big prices (the exact price is at the top), no hours when there are none
+rep("AX=SMART.ladder?14:Math.max(36,Math.min(64,Math.ceil(g.measureText(fmtP(lp)).width)+10))", "AX=SMART.ladder?14:Math.max(30,Math.min(60,Math.ceil(Math.max(g.measureText(axP(lp)).width,V&&V.mx>V.mn&&L?g.measureText(V.mx.toFixed(axDec())).width:0))+6))");
+rep("function layout(){", "const axP=v=>Math.abs(v)>=1000?v.toFixed(Math.min(2,axDec())):fmtP(v),axDec=()=>{if(!(V&&V.mx>V.mn&&L&&L.priceH))return 0;const st=niceStep(V.mx-V.mn,L.priceH/55);return st>=1?0:Math.min(7,Math.ceil(-Math.log10(st)-1e-9))};\nfunction layout(){");
+rep("ax=L.R+L.tw+6;\n const dec=st>=1?0:Math.min(7,Math.ceil(-Math.log10(st)-1e-9));", "ax=L.R+L.tw+4;\n const dec=axDec();");
+rep("tag(fmtP(last.c),ax-6,lyc,lc,'#fff')", "tag(axP(last.c),ax-3,lyc,lc,'#fff')");
+rep("p2(Math.floor(sec/3600))+':'+p2(Math.floor(sec%3600/60))+':'+p2(sec%60);\n tag(tm,ax-6,", "(sec>=3600?Math.floor(sec/3600)+'h'+p2(Math.floor(sec%3600/60)):p2(Math.floor(sec%3600/60))+':'+p2(sec%60));\n tag(tm,ax-3,");
+rep("p2(n.getHours())+':'+p2(n.getMinutes())+':'+p2(n.getSeconds()),L.R+L.tw+L.AX/2", "p2(n.getHours())+':'+p2(n.getMinutes()),L.R+L.tw+L.AX/2");
+rep("const x=L.R+L.tw+1,w=L.AX-2;\n for(const q of T)", "for(const q of T)"); rep("let s=fmtP(q.p),k=q.k==='ENTRY'?'IN':q.k;if(g.measureText(k+' '+s).width>w-4)s=s.replace(/\\.\\d+$/,'');g.fillText(k+' '+s,x+3,q.y)", "g.fillText(t,x+3,q.y)"); rep("continue;g.fillStyle=q.c;g.fillRect(x,q.y-9,w,18)", "continue;const t=(q.k==='ENTRY'?'IN':q.k)+' '+axP(q.p),w=Math.max(L.AX-2,Math.ceil(g.measureText(t).width)+6),x=W-w-1;g.fillStyle=q.c;g.fillRect(x,q.y-9,w,18)");
 // every text size follows --fs (the phone's text size × the user's own choice); text on the chart itself is drawn, not CSS
 h = h.replace(/font-size:([\d.]+)px/g, 'font-size:calc($1px*var(--fs,1))').replace(/([{;]font:(?:600 )?)([\d.]+)px/g, '$1calc($2px*var(--fs,1))');
 fs.mkdirSync(path.join(__dirname, '../docs'), { recursive: true }); fs.writeFileSync(path.join(__dirname, '../docs/index.html'), h); fs.copyFileSync(path.join(__dirname, 'sw.js'), path.join(__dirname, '../docs/sw.js'));
