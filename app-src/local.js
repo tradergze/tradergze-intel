@@ -36,6 +36,7 @@ const nodeCrypto = (() => {
 /* ---- messages: on the screen, and as a phone notification when you allowed it */
 function notify(msg) { try { toast(msg); } catch (e) {} try { navigator.vibrate && navigator.vibrate(200); } catch (e) {}
   try { if (window.Notification && Notification.permission === 'granted') navigator.serviceWorker && navigator.serviceWorker.getRegistration().then((r) => (r ? r.showNotification('TraderGze', { body: msg, icon: 'icon.png' }) : new Notification('TraderGze', { body: msg }))).catch(() => {}); } catch (e) {} }
+const askNote = () => { try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission().catch(() => {}); } catch (e) {} };
 const agentSay = notify;
 
 /* ---- Hyperliquid: your API wallet key, encrypted on this phone with your password; decrypted only in memory while the app is open */
@@ -45,7 +46,7 @@ HL = mkHL();
 const b64 = { e: (u) => btoa(String.fromCharCode(...new Uint8Array(u))), d: (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)) };
 async function pwKey(pw, salt) { const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']); return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); }
 HLK.saved = () => kvGet('hlKey', null);
-HLK.connect = async (acct, key, pw) => {
+HLK.connect = async (acct, key, pw) => { askNote();
   acct = String(acct || '').trim().toLowerCase(); key = String(key || '').trim(); if (/^[0-9a-fA-F]{64}$/.test(key)) key = '0x' + key;
   if (!/^0x[0-9a-f]{40}$/.test(acct)) throw new Error('The account address must look like 0x… with 40 characters after it.');
   if (!/^0x[0-9a-fA-F]{64}$/.test(key)) throw new Error('The API wallet private key must be 0x… with 64 characters after it.');
@@ -56,7 +57,7 @@ HLK.connect = async (acct, key, pw) => {
   if (role.role !== 'agent' || String((role.data || {}).user).toLowerCase() !== acct) throw new Error('Hyperliquid does not know this key as an API wallet of that account. Authorize it on Hyperliquid (More → API) first.');
   let kept = false; if (window.crypto && crypto.subtle && LS_OK) { const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await pwKey(pw, salt), new TextEncoder().encode(key)); kvSet('hlKey', { acct, salt: b64.e(salt), iv: b64.e(iv), ct: b64.e(ct) }); kept = true; }
   HL = mkHL(acct, key); HLK.unlocked = true; hlTick(true); return kept ? 'Connected. The key is saved on this phone, locked with your password.' : 'Connected for now. This browser cannot store the key safely, so you will enter it again next time.'; };
-HLK.unlock = async (pw) => { const s = HLK.saved(); if (!s) throw new Error('No saved key.'); let key; try { key = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64.d(s.iv) }, await pwKey(pw, b64.d(s.salt)), b64.d(s.ct))); } catch (e) { throw new Error('Wrong password.'); } HL = mkHL(s.acct, key); HLK.unlocked = true; hlTick(true); return 'Unlocked.'; };
+HLK.unlock = async (pw) => { askNote(); const s = HLK.saved(); if (!s) throw new Error('No saved key.'); let key; try { key = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64.d(s.iv) }, await pwKey(pw, b64.d(s.salt)), b64.d(s.ct))); } catch (e) { throw new Error('Wrong password.'); } HL = mkHL(s.acct, key); HLK.unlocked = true; hlTick(true); return 'Unlocked.'; };
 HLK.lock = () => { HL = mkHL(); HLK.unlocked = false; };
 HLK.forget = () => { HLK.lock(); kvSet('hlKey', null); };
 let hlBusy = false;

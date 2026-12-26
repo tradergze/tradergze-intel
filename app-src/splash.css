@@ -1,0 +1,10 @@
+#splash{position:fixed;inset:0;z-index:999;background:#0d1014;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;animation:spOut .25s ease-in 1.1s both}
+#splash .lg{position:relative;display:flex;align-items:center;gap:14px;padding:12px}
+#splash .be{width:84px;display:block;animation:spBear .4s cubic-bezier(.2,1.3,.4,1) both}
+#splash .ln{width:7px;height:52px;border:solid #e8e4d8;border-width:0 2px;box-sizing:border-box;animation:spLine .25s ease-out .25s both}
+#splash .wd img{display:block;width:min(48vw,230px);filter:brightness(0) invert(.92) sepia(.08);animation:spWord .35s ease-out .3s both}
+#splash .lg{animation:spGlow .6s ease-in-out .5s both}
+#splash p{position:absolute;bottom:calc(28px + env(safe-area-inset-bottom,0px));margin:0;color:#9aa4b0;font:12px system-ui,sans-serif;animation:spWord .35s ease-out .3s both}
+#rights{flex:none;margin:0;padding:8px 14px;text-align:center;color:var(--mute);font-size:12px}
+@keyframes spBear{from{opacity:0;transform:scale(.6)}}@keyframes spLine{from{opacity:0;transform:scaleY(0)}}@keyframes spWord{from{opacity:0;transform:translateX(-14px)}}@keyframes spGlow{0%,100%{filter:none;transform:none}50%{filter:drop-shadow(0 0 14px #e8a838);transform:scale(1.04)}}@keyframes spOut{to{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#splash *{animation:none!important}}

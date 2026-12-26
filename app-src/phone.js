@@ -17,10 +17,15 @@
   /* text size = a compact base × the phone's own text size × your choice in More */
   const root = document.documentElement, pr = mk('div', 'fsProbe'), ios = window.CSS && CSS.supports('-webkit-touch-callout', 'none'); pr.style.cssText = 'position:absolute;visibility:hidden;height:0;width:calc(100px*env(preferred-text-scale,99))'; if (ios) pr.style.font = '-apple-system-body'; document.body.appendChild(pr);
   const phoneScale = () => { if (ios) return parseFloat(getComputedStyle(pr).fontSize) / 17 || 1; const w = parseFloat(getComputedStyle(pr).width) / 100; if (w > 50) return 0; return w || 1; };
-  let fsWas = ''; function textSize() { const ph = phoneScale(), us = +store.get('tk.us', 1) || 1, fs = Math.min(1.5, Math.max(0.7, 0.87 * (ph || 1) * us)).toFixed(3); root.style.webkitTextSizeAdjust = root.style.textSizeAdjust = ph ? '100%' : 'auto'; const el = $('#fsNow'); if (el) el.textContent = Math.round(us * 100) + '%'; if (fs === fsWas) return; fsWas = fs; root.style.setProperty('--fs', fs); setTimeout(() => { resize(); dirty = true; }, 60); }
+  let fsWas = ''; function textSize() { const ph = phoneScale(), us = +store.get('tk.us', 1) || 1, fs = Math.min(1.5, Math.max(0.17, 0.87 * (ph || 1) * us)).toFixed(3); root.style.webkitTextSizeAdjust = root.style.textSizeAdjust = ph ? '100%' : 'auto'; const el = $('#fsNow'); if (el) el.textContent = Math.round(us * 100) + '%'; if (fs === fsWas) return; fsWas = fs; root.style.setProperty('--fs', fs); setTimeout(() => { resize(); dirty = true; }, 60); }
   const ts = mk('div', 'fsRow', '<span>Text size</span><button data-fs="-1" aria-label="Smaller text">A−</button><b id="fsNow"></b><button data-fs="1" aria-label="Bigger text">A+</button>'); $('#bk').before(ts);
-  ts.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; store.set('tk.us', Math.min(1.5, Math.max(0.8, +((+store.get('tk.us', 1) || 1) + 0.1 * b.dataset.fs).toFixed(1)))); textSize(); });
-  textSize(); setInterval(textSize, 2000); document.addEventListener('visibilitychange', textSize);
+  ts.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; store.set('tk.us', Math.min(1.5, Math.max(0.2, +((+store.get('tk.us', 1) || 1) + 0.1 * b.dataset.fs).toFixed(1)))); textSize(); });
+  /* window size = zoom of the windows that open above the buttons (time, Draw, Tools, Trade); the buttons themselves stay big enough to tap */
+  const winSize = () => { const w = Math.min(1.5, Math.max(0.2, +store.get('tk.ws', 1) || 1)); root.style.setProperty('--ws', w); root.style.setProperty('--wb', Math.min(1.25, Math.max(0.7, w))); $('#wsNow').textContent = Math.round(w * 100) + '%'; setTimeout(() => { resize(); dirty = true; }, 60); };
+  const wr = mk('div', 'wsRow', '<span>Window size</span><button data-ws="-1" aria-label="Smaller windows">−</button><b id="wsNow"></b><button data-ws="1" aria-label="Bigger windows">+</button>'); ts.before(wr); wr.classList.add('szRow'); ts.classList.add('szRow');
+  wr.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; store.set('tk.ws', Math.min(1.5, Math.max(0.2, +((+store.get('tk.ws', 1) || 1) + 0.1 * b.dataset.ws).toFixed(1)))); winSize(); });
+  $('#v-script').appendChild(mk('p', 'rights', '© 2026 TraderGze. All rights reserved.'));
+  winSize(); textSize(); setInterval(textSize, 2000); document.addEventListener('visibilitychange', textSize);
   { const n = mk('p', 'favTip', 'Hold a button to add or remove a favourite ★'); n.className = 'mut'; $('#tfs').after(n); $('#tools').after(n.cloneNode(true)); }
   syncMenu(); resize(); dirty = true;
 })();
