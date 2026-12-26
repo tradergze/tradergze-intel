@@ -1,0 +1,63 @@
+package com.tradergze.app;
+
+import android.app.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.*;
+import android.webkit.*;
+import android.widget.Toast;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+
+/** Shows the app that is packed inside the APK. Only the page itself (HOST) can use the bridge; every other address opens in the phone's browser. */
+public class Main extends Activity {
+  static final String HOST = "appassets.androidplatform.net", HOME = "https://" + HOST + "/index.html", CH = "trades";
+  WebView web; ValueCallback<Uri[]> pick; byte[] save; int note = 1; String pending; boolean loaded;
+
+  @Override protected void onCreate(Bundle b) {
+    super.onCreate(b);
+    NotificationChannel c = new NotificationChannel(CH, "Trades and signals", NotificationManager.IMPORTANCE_HIGH);
+    ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(c);
+    web = new WebView(this); web.setBackgroundColor(0xff0d1014); setContentView(web);
+    WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+    s.setTextZoom(100);
+    web.addJavascriptInterface(new Bridge(), "TGApp");
+    web.setWebViewClient(new WebViewClient() {
+      @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+        Uri u = r.getUrl(); if (!HOST.equals(u.getHost())) return null;
+        String p = u.getPath(); if (p == null || p.length() < 2) p = "/index.html";
+        try { if (p.contains("..")) throw new IOException(); InputStream in = getAssets().open(p.substring(1));
+          return new WebResourceResponse(p.endsWith(".html") ? "text/html" : p.endsWith(".png") ? "image/png" : p.endsWith(".js") ? "text/javascript" : "application/json", p.endsWith(".png") ? null : "utf-8", in);
+        } catch (IOException e) { return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", null, new ByteArrayInputStream(new byte[0])); }
+      }
+      @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { if (!r.isForMainFrame() || HOST.equals(r.getUrl().getHost())) return false; browse(r.getUrl()); return true; }
+      @Override public void onPageFinished(WebView v, String u) { loaded = true; if (pending != null) { String x = pending; pending = null; code(x); } }
+      @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { recreate(); return true; }
+    });
+    web.setWebChromeClient(new WebChromeClient() {
+      @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) { if (pick != null) pick.onReceiveValue(null); pick = cb; Intent i = new Intent(Intent.ACTION_GET_CONTENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("*/*"); try { startActivityForResult(i, 1); } catch (ActivityNotFoundException e) { pick = null; return false; } return true; }
+    });
+    if (b != null) web.restoreState(b); if (web.getUrl() == null) web.loadUrl(HOME);
+    onNewIntent(getIntent());
+  }
+  @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); Uri u = i == null ? null : i.getData(); if (u == null || !"com.tradergze.app".equals(u.getScheme())) return; i.setData(null); if (loaded) code(u.toString()); else pending = u.toString(); }
+  void code(final String u) { web.evaluateJavascript("window.gsCode&&gsCode(" + org.json.JSONObject.quote(u) + ")", null); }
+  void browse(Uri u) { if (!"https".equals(u.getScheme())) return; try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException e) { Toast.makeText(this, "No browser found", Toast.LENGTH_LONG).show(); } }
+  @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); web.saveState(b); }
+  @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+  @Override public void onBackPressed() { web.evaluateJavascript("(function(){try{if(S.tab!=='chart'){go('chart');return 1}if(panelName){closePanel();return 1}var x=document.querySelector('[data-tb=x]');if(x&&x.offsetHeight){x.click();return 1}}catch(e){}return 0})()", new ValueCallback<String>() { @Override public void onReceiveValue(String r) { if (!"1".equals(r)) moveTaskToBack(true); } }); }
+  @Override protected void onActivityResult(int q, int r, Intent d) {
+    if (q == 1 && pick != null) { pick.onReceiveValue(r == RESULT_OK && d != null && d.getData() != null ? new Uri[]{d.getData()} : null); pick = null; }
+    if (q == 2 && save != null) { if (r == RESULT_OK && d != null && d.getData() != null) try { OutputStream o = getContentResolver().openOutputStream(d.getData()); try { o.write(save); } finally { o.close(); } Toast.makeText(this, "Saved", Toast.LENGTH_SHORT).show(); } catch (Exception e) { Toast.makeText(this, "Could not save", Toast.LENGTH_LONG).show(); } save = null; }
+  }
+  class Bridge {
+    @JavascriptInterface public void notify(final String m) { runOnUiThread(new Runnable() { @Override public void run() {
+      Intent i = new Intent(Main.this, Main.class); PendingIntent p = PendingIntent.getActivity(Main.this, 0, i, PendingIntent.FLAG_IMMUTABLE);
+      Notification n = new Notification.Builder(Main.this, CH).setSmallIcon(R.drawable.note).setContentTitle("TraderGze").setContentText(m).setStyle(new Notification.BigTextStyle().bigText(m)).setContentIntent(p).setAutoCancel(true).build();
+      ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(note++ % 20, n); } }); }
+    @JavascriptInterface public void askNotify() { runOnUiThread(new Runnable() { @Override public void run() { if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 3); } }); }
+    @JavascriptInterface public void open(final String u) { runOnUiThread(new Runnable() { @Override public void run() { browse(Uri.parse(u)); } }); }
+    @JavascriptInterface public void save(final String name, final String type, final String text) { runOnUiThread(new Runnable() { @Override public void run() { save = text.getBytes(StandardCharsets.UTF_8); Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType(type); i.putExtra(Intent.EXTRA_TITLE, name); try { startActivityForResult(i, 2); } catch (ActivityNotFoundException e) { save = null; } } }); }
+  }
+}

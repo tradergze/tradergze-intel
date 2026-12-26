@@ -34,9 +34,9 @@ const nodeCrypto = (() => {
 /*@@HL@@*/
 
 /* ---- messages: on the screen, and as a phone notification when you allowed it */
-function notify(msg) { try { toast(msg); } catch (e) {} try { navigator.vibrate && navigator.vibrate(200); } catch (e) {}
+function notify(msg) { try { toast(msg); } catch (e) {} if (window.TGApp && TGApp.notify) { try { TGApp.notify(msg); } catch (e) {} return; } try { navigator.vibrate && navigator.vibrate(200); } catch (e) {}
   try { if (window.Notification && Notification.permission === 'granted') navigator.serviceWorker && navigator.serviceWorker.getRegistration().then((r) => (r ? r.showNotification('TraderGze', { body: msg, icon: 'icon.png' }) : new Notification('TraderGze', { body: msg }))).catch(() => {}); } catch (e) {} }
-const askNote = () => { try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission().catch(() => {}); } catch (e) {} };
+const askNote = () => { try { if (window.TGApp && TGApp.askNotify) return TGApp.askNotify(); if (window.Notification && Notification.permission === 'default') Notification.requestPermission().catch(() => {}); } catch (e) {} };
 const agentSay = notify;
 
 /* ---- Hyperliquid: your API wallet key, encrypted on this phone with your password; decrypted only in memory while the app is open */
@@ -92,7 +92,7 @@ async function ppCatchUp() { const A = ppGet(), last = kvGet('paperAt', 0), now 
   try { for (const e of ev) { ppClock = e.t; PPX.mids[e.mk] = e.o; ppTick(); const p = ppGet().pos.find((x) => x.mk === e.mk), lowFirst = p ? p.side > 0 : e.c >= e.o; walk(e.mk, lowFirst ? e.l : e.h); walk(e.mk, lowFirst ? e.h : e.l); ppClock = e.T; walk(e.mk, e.c); kvSet('paperAt', e.T); } } finally { ppClock = null; PPX.mids = live; PPX.at = at; }
   const B = ppGet(), c = B.hist.length - n0; if (c || B.pos.length !== f0) notify(`While the app was closed: ${c} paper trade${c === 1 ? '' : 's'} closed, ${B.pos.length} open now.`); return true; }
 let ppBusy = false, ppCaught = false;
-async function ppRun() { if (ppBusy) return; ppBusy = true; try { if (Date.now() - kvGet('paperAt', Date.now()) > 90e3) ppCaught = false; await pullMids(); if (!ppCaught) { await ppCatchUp(); ppCaught = true; } ppTick(); kvSet('paperAt', Date.now()); } catch (e) { NET.err = e.message; } finally { ppBusy = false; } }
+async function ppRun() { if (ppBusy) return; ppBusy = true; try { if (Date.now() - kvGet('paperAt', Date.now()) > 90e3) ppCaught = false; await pullMids(); if (window.IS_MAIN && !IS_MAIN()) { ppCaught = true; return; } if (!ppCaught) { await ppCatchUp(); ppCaught = true; } ppTick(); kvSet('paperAt', Date.now()); } catch (e) { NET.err = e.message; } finally { ppBusy = false; } }
 const ppFresh = () => Date.now() - PPX.at < 20e3 && ppCaught, noPrice = { ok: false, message: 'No live price right now. Check your internet connection and try again.' };
 
 /* ---- candles: the last ones of every chart are saved, so the app also opens without internet */
@@ -119,7 +119,7 @@ async function footprint(mk, from, to, tf, step) { to = Math.min(to, Math.floor(
 async function local(u, o) { const x = new URL(u, 'http://x'), p = x.pathname, q = x.searchParams, body = o && o.body ? JSON.parse(o.body) : {}, post = o && o.method === 'POST';
   if (p === '/api/pterm/state') return Object.assign(ptermState(), { mids: Object.assign({}, PPM) });
   if (p === '/api/pterm/journal') return { trades: ppGet().hist.slice(0, 300).map((h) => ({ coin: ppCoinOf(h.mk), side: h.side > 0 ? 'long' : 'short', t: h.t, tc: h.tc, entry: h.entry, exit: h.exit, pnl: h.pnl, R: h.R })) };
-  if (/^\/api\/pterm\//.test(p) && post) { const act = p.split('/').pop(); return act !== 'cancel' && !ppFresh() ? noPrice : ptermAct(act, body); }
+  if (/^\/api\/pterm\//.test(p) && post) { const act = p.split('/').pop(); if (window.IS_MAIN && !IS_MAIN()) return { ok: false, message: 'The demo account runs on your main device. In More, tap "Make this the main device" to trade here.' }; return act !== 'cancel' && !ppFresh() ? noPrice : ptermAct(act, body); }
   if (p === '/api/paper' && post) { if (body.action === 'alerts' && body.on && window.Notification && Notification.permission === 'default') Notification.requestPermission().catch(() => {}); return ppAct(body); }
   if (p === '/api/term/state') return DP.termState();
   if (p === '/api/term/journal') return { trades: liveHist() };
