@@ -1,0 +1,223 @@
+//@version=6
+// Key Rows TPO by TraderGze. © 2026 TraderGze. All rights reserved.
+// Every session is cut into price rows. Letters show when price was in a row (A = start of the session).
+// Quiet rows are dots. Rows with 55 % or more of the busiest row's volume keep their letters. POC = the row with most volume.
+// BUY WALL / SELL WALL = a busy row where buyers or sellers lead by more than 35 % of its volume.
+indicator("Key Rows TPO [TraderGze]", "Key Rows", overlay = true, max_labels_count = 500, max_lines_count = 500)
+
+// ---- settings
+string G1 = "Sessions"
+string lenIn = input.string("Auto", "Session length", options = ["Auto", "4 hours", "12 hours", "1 day", "3 days", "1 week", "2 weeks", "30 days"], group = G1)
+int showN = input.int(8, "Sessions to show", minval = 1, maxval = 30, group = G1)
+int join = input.int(1, "Join sessions together", minval = 1, maxval = 4, group = G1)
+bool openLive = input.bool(false, "Open the live session as letter candles", group = G1)
+float rowMul = input.float(1.0, "Row height", minval = 0.25, maxval = 5, step = 0.25, group = G1, tooltip = "1 = automatic. Bigger = fewer, taller rows.")
+int txt = input.int(10, "Text size", minval = 6, maxval = 24, group = G1)
+bool showQuiet = input.bool(true, "Show quiet rows (dots)", group = G1)
+
+string G2 = "Colours"
+color cPoc = input.color(#e8a33d, "POC", group = G2)
+color cBuy = input.color(#26b585, "Buy wall", group = G2)
+color cSell = input.color(#e5534b, "Sell wall", group = G2)
+color cUp = input.color(#26b585, "More buying", group = G2)
+color cDn = input.color(#e5534b, "More selling", group = G2)
+color cBal = input.color(#8a93a3, "Balanced", group = G2)
+color cQuiet = input.color(#5b6675, "Quiet rows", group = G2)
+color cName = input.color(#8a93a3, "Session name", group = G2)
+
+string G3 = "Buying and selling"
+float imbMin = input.float(1.5, "Colour a row from imbalance", minval = 1, maxval = 10, step = 0.5, group = G3)
+int strength = input.int(5, "Colour strength", minval = 1, maxval = 10, group = G3)
+bool useLtf = input.bool(true, "Read smaller candles for buying / selling", group = G3, tooltip = "More accurate. Off, or where TradingView has no smaller candles: estimated from the shape of each candle.")
+
+string G4 = "Volume candles"
+bool volCan = input.bool(false, "High volume = fat, low volume = thin", group = G4, tooltip = "Hide the normal candles of the chart to see only these. Covers the last 500 candles.")
+int fat = input.int(14, "Fattest candle", minval = 3, maxval = 40, group = G4)
+color vUp = input.color(#d5dae3, "Up", group = G4, inline = "v")
+color vDn = input.color(#5b6675, "Down", group = G4, inline = "v")
+
+// ---- helpers
+string LET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+color NONE = color.new(color.black, 100)
+float BUSY = 0.55
+float WALL = 0.35
+
+niceStep(float raw) =>
+    float m = math.pow(10, math.floor(math.log10(raw)))
+    float f = raw / m
+    (f < 1.5 ? 1.0 : f < 3.5 ? 2.0 : f < 7.5 ? 5.0 : 10.0) * m
+
+tone(float d, float v, float md) =>
+    float b = (v + d) / 2
+    float s = (v - d) / 2
+    float imb = math.max(b, s) / math.max(1e-9, math.min(b, s))
+    float q = math.min(1.0, math.abs(d) / (md > 0 ? md : 1.0))
+    imb < imbMin ? cBal : color.new(d >= 0 ? cUp : cDn, 100 * (1 - math.min(1.0, 0.35 + q * (0.3 + strength * 0.07))))
+
+autoHours(float tfMs) =>
+    float need = tfMs * 9 / 3600000
+    need <= 4 ? 4 : need <= 12 ? 12 : need <= 24 ? 24 : need <= 72 ? 72 : need <= 168 ? 168 : need <= 336 ? 336 : 720
+
+// ---- volume and delta of this candle
+int tfSec = timeframe.in_seconds()
+string ltf = tfSec <= 60 ? timeframe.period : tfSec <= 3600 ? "1" : tfSec <= 14400 ? "5" : tfSec <= 86400 ? "15" : "60"
+[lo, lc, lv] = request.security_lower_tf(syminfo.tickerid, ltf, [open, close, volume])
+bool noVol = ta.cum(nz(volume)) == 0
+float vol = noVol ? 1.0 : nz(volume)
+float guess = vol * (close - open) / (high > low ? high - low : 1.0)
+
+ltfDelta() =>
+    float up = 0.0
+    float all = 0.0
+    int n = array.size(lc)
+    if n > 0
+        for i = 0 to n - 1
+            float x = nz(array.get(lv, i))
+            float o = array.get(lo, i)
+            float c = array.get(lc, i)
+            all += x
+            up += c > o ? x : c < o ? 0.0 : x / 2
+    n >= 3 and all > 0 ? (2 * up - all) / all : na
+
+float share = ltfDelta()
+float delta = useLtf and not noVol and not na(share) ? vol * share : guess
+
+// ---- remember the candles
+var array<int> aK = array.new<int>()
+var array<int> aT = array.new<int>()
+var array<int> aX = array.new<int>()
+var array<float> aH = array.new<float>()
+var array<float> aL = array.new<float>()
+var array<float> aV = array.new<float>()
+var array<float> aD = array.new<float>()
+var array<float> aA = array.new<float>()
+
+int tfMs = tfSec * 1000
+int hours = switch lenIn
+    "4 hours" => 4
+    "12 hours" => 12
+    "1 day" => 24
+    "3 days" => 72
+    "1 week" => 168
+    "2 weeks" => 336
+    "30 days" => 720
+    => autoHours(tfMs)
+int len = hours * 3600000 * join
+float per = math.max(tfMs, hours * 3600000 / 8.0)
+float atr = ta.ema(ta.tr(true), 14)
+
+array.push(aK, int(math.floor(time / len)))
+array.push(aT, time)
+array.push(aX, bar_index)
+array.push(aH, high)
+array.push(aL, low)
+array.push(aV, vol)
+array.push(aD, delta)
+array.push(aA, nz(atr, high - low))
+if array.size(aK) > 9000
+    array.shift(aK)
+    array.shift(aT)
+    array.shift(aX)
+    array.shift(aH)
+    array.shift(aL)
+    array.shift(aV)
+    array.shift(aD)
+    array.shift(aA)
+
+// ---- draw one session: candles i1..i2, rows of height st
+var array<label> made = array.new<label>()
+
+put(int x, float y, string s, color c, string style, bool bold) =>
+    array.push(made, label.new(x, y, s, color = NONE, textcolor = c, style = style, size = txt, textalign = text.align_left, text_font_family = font.family_monospace, text_formatting = bold ? text.format_bold : text.format_none))
+
+drawSession(int i1, int i2, float st, bool live) =>
+    int k0 = array.get(aK, i1)
+    float t0 = float(k0) * len
+    float hi = -1e99
+    float lw = 1e99
+    for i = i1 to i2
+        hi := math.max(hi, array.get(aH, i))
+        lw := math.min(lw, array.get(aL, i))
+    int base = int(math.floor(lw / st))
+    int cnt = int(math.floor(hi / st)) - base + 1
+    array<float> rv = array.new<float>(cnt, 0.0)
+    array<float> rd = array.new<float>(cnt, 0.0)
+    array<string> rt = array.new<string>(cnt, "")
+    array<int> last = array.new<int>(cnt, -1)
+    float cellMax = 1e-9
+    int cells = 0
+    for i = i1 to i2
+        int a = int(math.floor(array.get(aL, i) / st)) - base
+        int b = int(math.floor(array.get(aH, i) / st)) - base
+        int m = b - a + 1
+        float v = array.get(aV, i) / m
+        float d = array.get(aD, i) / m
+        int li = int(math.min(51, math.floor((array.get(aT, i) - t0) / per)))
+        cellMax := math.max(cellMax, math.abs(d))
+        cells += m
+        for q = a to b
+            array.set(rv, q, array.get(rv, q) + v)
+            array.set(rd, q, array.get(rd, q) + d)
+            if array.get(last, q) != li
+                array.set(last, q, li)
+                array.set(rt, q, array.get(rt, q) + str.substring(LET, li, li + 1))
+    float top = array.max(rv)
+    int poc = array.indexof(rv, top)
+    float dMax = 0.0
+    for q = 0 to cnt - 1
+        dMax := math.max(dMax, math.abs(array.get(rd, q)))
+    int x0 = array.get(aX, i1)
+    put(x0, (base + cnt + 1) * st, (live ? "live " : "") + str.format_time(int(t0), "MM-dd HH:mm", "UTC"), live ? cPoc : cName, label.style_label_left, false)
+    if live and openLive and cells <= 300
+        for i = i1 to i2
+            int a = int(math.floor(array.get(aL, i) / st)) - base
+            int b = int(math.floor(array.get(aH, i) / st)) - base
+            float v = array.get(aV, i) / (b - a + 1)
+            float d = array.get(aD, i) / (b - a + 1)
+            int li = int(math.min(51, math.floor((array.get(aT, i) - t0) / per)))
+            for q = a to b
+                put(array.get(aX, i), (base + q + 0.5) * st, str.substring(LET, li, li + 1), q == poc ? cPoc : tone(d, v, cellMax), label.style_label_center, true)
+    else
+        for q = 0 to cnt - 1
+            string s = array.get(rt, q)
+            float v = array.get(rv, q)
+            if str.length(s) > 0
+                float y = (base + q + 0.5) * st
+                if q == poc or v >= top * BUSY
+                    float d = array.get(rd, q)
+                    float r = v > 0 ? d / v : 0.0
+                    string w = q == poc ? " POC" : r > WALL ? " BUY WALL" : r < -WALL ? " SELL WALL" : ""
+                    color c = q == poc ? cPoc : r > WALL ? cBuy : r < -WALL ? cSell : tone(d, v, dMax)
+                    put(x0, y, s + w, c, label.style_label_left, true)
+                else if showQuiet
+                    put(x0, y, str.substring("·····", 0, int(math.min(5, str.length(s)))), cQuiet, label.style_label_left, false)
+    x0
+
+// ---- on the newest candle: find the last sessions and draw them, oldest first
+if barstate.islast
+    for l in made
+        label.delete(l)
+    array.clear(made)
+    int n = array.size(aK)
+    array<float> sorted = array.copy(aA)
+    array.sort(sorted)
+    float st = math.max(syminfo.mintick, niceStep(math.max(syminfo.mintick, array.get(sorted, int(math.floor(n / 2))) * 0.5 * rowMul)))
+    array<int> starts = array.new<int>()
+    for i = n - 1 to 0
+        if i == 0 or array.get(aK, i) != array.get(aK, math.max(0, i - 1))
+            array.unshift(starts, i)
+            if array.size(starts) >= showN
+                break
+    int ns = array.size(starts)
+    for j = 0 to ns - 1
+        drawSession(array.get(starts, j), j == ns - 1 ? n - 1 : array.get(starts, j + 1) - 1, st, j == ns - 1)
+
+// ---- volume candles: the body is a line as wide as the volume, compared with a normal candle
+float normal = ta.median(vol, 200)
+bool isUp = close >= open
+color vc = isUp ? vUp : vDn
+if volCan
+    int w = int(math.max(1, math.min(fat, math.round(fat * 0.5 * math.pow(vol / math.max(1e-9, nz(normal, vol)), 0.75)))))
+    float half = math.max(math.abs(close - open), syminfo.mintick) / 2
+    line.new(bar_index, (open + close) / 2 - half, bar_index, (open + close) / 2 + half, color = color.new(vc, 25), width = w)
+plotcandle(volCan ? open : na, high, low, close, "Wicks", color = NONE, wickcolor = color.new(vc, 25), bordercolor = NONE)
